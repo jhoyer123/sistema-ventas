@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    /* Configuración Base */
+    "target": "ES2020",             /* Versión de JS moderna soportada por Node */
+    "module": "commonjs",           /* El estándar de módulos de Node.js */
+    "moduleResolution": "node",     /* Algoritmo clásico de resolución de Node */
+    "baseUrl": "./",                /* Base para rutas absolutas */
+    //"rootDir": "./src",             /* Dónde está tu código */
+    "outDir": "./dist",             /* Dónde saldrá el código compilado */
+    
+    /* Strict Type-Checking (Lo que lo hace profesional) */
+    "strict": true,                 /* Activa todas las reglas estrictas */
+    "noImplicitAny": true,          /* No permite 'any' implícito */
+    "strictNullChecks": true,       /* Manejo seguro de null/undefined */
+
+    /* Interop y Utilidades */
+    "esModuleInterop": true,        /* Permite importar módulos CommonJS como ES6 */
+    "skipLibCheck": true,           /* Salta chequeo de tipos en node_modules (ahorra tiempo) */
+    "forceConsistentCasingInFileNames": true /* Evita errores entre Windows/Mac por mayúsculas */
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "**/*.test.ts"]
+}

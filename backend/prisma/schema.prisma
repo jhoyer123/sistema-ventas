@@ -1,0 +1,285 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  SUPERADMIN // Dueño
+  ADMIN // Encargado de Sucursal
+  SELLER // Cajero/Vendedor
+  INVENTORY // Almacenero
+}
+
+/**
+ * PARA SESIONES (TABLA NUEVA, NO EN USER)
+ * Nueva tabla UserSession / RefreshToken:
+ * id
+ * userId (FK)
+ * refreshToken
+ * ipAddress
+ * userAgent
+ * expiresAt
+ * revokedAt
+ * createdAt
+ */
+
+// schema.prisma
+//--- modelo usuario (User) ---
+model User {
+  // Usamos 'id' para el código, pero si quieres ser estricto con tu diagrama en la BD, puedes mapearlo
+  id                   String    @id @default(uuid())
+  email                String    @unique
+  password             String
+  // Relaciones
+  role                 Role      @default(SELLER) // Rol del usuario
+  //seguridad del autenticacion
+  //recuperacion de contraseña
+  //resetPasswordToken   String?
+  //resetPasswordExpires DateTime?
+  forcePasswordChange  Boolean   @default(true)
+  lastPasswordChangeAt DateTime  @default(now())
+  //para 2FA
+  twoFactorEnabled     Boolean   @default(false)
+  twoFactorSecret      String?
+  //seguridad basica
+  isActive             Boolean   @default(true)
+  failedLoginAttempts  Int       @default(0)
+  lockUntil            DateTime?
+  lastLoginAt          DateTime?
+
+  // Relación con empleado 1:1
+  employee   Employee   @relation(fields: [employeeId], references: [id])
+  employeeId String     @unique
+  //relacion con movimientos
+  movements  Movement[]
+  //relacion con ventas
+  sales      Sale[]
+  // Auditoría (Es buena practica SIEMPRE agregar esto)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  // Esto le dice a Prisma que la tabla en la BD se llame "users" (convención SQL)
+  @@map("users")
+}
+
+//modelo Sucursal
+model Branch {
+  id         String  @id @default(uuid())
+  branchName String  @unique // nombre unico de la sucursal
+  address    String // direccion de la sucursal
+  activo     Boolean @default(true) // no borrar (desactivar)
+
+  //relacion con empleado
+  employees     Employee[]
+  //relacion con la tabla intermedia BranchStock
+  productsStock BranchStock[]
+  //relacion con ventas
+  sales         Sale[]
+
+  productsTransferred Movement[] @relation("MovementFrom")
+  productsReceived    Movement[] @relation("MovementTo")
+
+  //Auditoria
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("branches")
+}
+
+//modelo empleado 
+model Employee {
+  id        String    @id @default(uuid())
+  name      String // nombre del empleado
+  cedula    String?   @unique // identificacion unica
+  address   String? // direccion del empleado
+  phone     String? // telefono del empleado
+  birthDate DateTime? // fecha de nacimiento
+  position  String? // puesto del empleado
+
+  //relacion con sucursal
+  branch   Branch? @relation(fields: [branchId], references: [id])
+  branchId String?
+
+  //relacion con usuario
+  user User?
+
+  //Auditoria
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("employees")
+}
+
+// modelo categoria con autorrelacion
+model Category {
+  id      String @id @default(uuid())
+  nameCat String @unique
+
+  // 1. Relación Padre (Parent) - Opcional
+  parentId String?
+
+  // 2. Campo para la Relación (Prisma no lo guarda en la DB, es un marcador)
+  parent Category? @relation("Subcategories", fields: [parentId], references: [id])
+
+  // 3. Relación Hijos (Children) - Cero a Muchos
+  subCategories Category[] @relation("Subcategories")
+  // Relación con Productos (Muchos a Muchos o Uno a Muchos, según el caso)
+  productos     Product[] // Ejemplo de 1:N o Many-to-Many si usas otra tabla
+
+  //Auditoria
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("categories")
+}
+
+//modelo producto
+model Product {
+  id            String    @id @default(uuid())
+  sku           String    @unique
+  nameProd      String
+  slug          String    @unique
+  price         Decimal
+  cost          Decimal?
+  imageUrl      String?
+  description   String?
+  activo        Boolean   @default(true)
+  brand         String?
+  //datos pra aplicar ofertas
+  isOfferActive Boolean   @default(false)
+  priceOffer    Decimal?
+  startDate     DateTime?
+  endDate       DateTime?
+
+  //relacion con categoria
+  category   Category @relation(fields: [categoryId], references: [id])
+  categoryId String
+
+  //relacion con la tabla intermedia BranchProduct
+  branchStocks BranchStock[]
+  //Relacion con movimientos
+  movements    Movement[]
+  //relacion con detalles de venta
+  saleDetails  SaleDetail[]
+
+  //Auditoria
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("products")
+}
+
+model BranchStock {
+  branch    Branch  @relation(fields: [branchId], references: [id])
+  branchId  String
+  product   Product @relation(fields: [productId], references: [id])
+  productId String
+  stock     Int     @default(0)
+
+  //Auditoria
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  //Clave primaria compuesta
+  @@id([branchId, productId])
+  @@map("branchStocks")
+}
+
+enum MovementType {
+  INCOMING
+  OUTGOING
+  TRANSFER
+  ADJUST
+}
+
+//modelo movimiento 
+model Movement {
+  id   String       @id @default(uuid())
+  type MovementType
+
+  // sucursal origen (opcional en INCOMING)
+  branchFrom   Branch? @relation("MovementFrom", fields: [branchFromId], references: [id])
+  branchFromId String?
+
+  // sucursal destino (opcional en OUTGOING)
+  branchTo   Branch? @relation("MovementTo", fields: [branchToId], references: [id])
+  branchToId String?
+  //relacion con producto
+  product    Product @relation(fields: [productId], references: [id])
+  productId  String
+
+  movedQuantity Int
+  // usuario que realiza el movimiento
+  user          User   @relation(fields: [userId], references: [id])
+  userId        String
+
+  //Auditoria
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("movements")
+}
+
+enum SaleStatus {
+  PENDING
+  COMPLETED
+  CANCELED
+}
+
+model Sale {
+  id             String     @id @default(uuid())
+  totalAMount    Decimal
+  discountAmount Decimal
+  finalAmount    Decimal
+  status         SaleStatus @default(PENDING) // PENDING, COMPLETED, CANCELED
+  //datos del cliente
+  // Datos del Cliente (Para Nota de Venta/Factura)
+  clientName     String?    @default("SN") // "Sin Nombre" por defecto
+  clientNit      String?    @default("0") // NIT o CI
+  //metodo de pago
+  paymentMethod  String? // Ejemplo: "CASH", "CREDIT_CARD",
+
+  //relaicon con branch(sucursal)
+  branch      Branch       @relation(fields: [branchId], references: [id])
+  branchId    String
+  //relacion con user (usuario que realiza la venta)
+  user        User         @relation(fields: [userId], references: [id])
+  userId      String
+  //relacion con los detalles de la venta
+  saleDetails SaleDetail[]
+
+  //Auditoria
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("sales")
+}
+
+model SaleDetail {
+  //relacion con sale (venta)
+  sale       Sale    @relation(fields: [saleId], references: [id])
+  saleId     String
+  //relacion con product (producto vendido)
+  product    Product @relation(fields: [productId], references: [id])
+  productId  String
+  quantity   Int
+  unitPrice  Decimal
+  totalPrice Decimal
+
+  //Auditoria
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@id([saleId, productId])
+  @@map("saleDetails")
+}

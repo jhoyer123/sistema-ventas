@@ -1,0 +1,22 @@
+// Crear una nueva migración (cuando cambias el schema.prisma):
+npx prisma migrate dev --name nombre_migracion
+
+
+//Aplicar migraciones pendientes:
+npx prisma migrate deploy
+
+
+//Resetear la base de datos (borra todo y aplica migraciones):
+npx prisma migrate reset
+
+
+//Generar/actualizar el cliente de Prisma
+npx prisma generate
+
+
+//Ejecutar seeds
+npx prisma db seed
+
+npx prisma db pull       # Trae la estructura de la BD al schema
+npx prisma db push       # Aplica el schema directamente a la BD sin migración
+npx prisma studio        # Abre interfaz web para explorar la DB
