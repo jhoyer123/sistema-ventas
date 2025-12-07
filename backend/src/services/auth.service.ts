@@ -3,14 +3,6 @@ import { prisma } from "../config/prisma";
 /* para la contraseña hash */
 import bcrypt from "bcryptjs";
 
-/* tipamos los datos de entrada */
-export interface RegisterUserParams {
-  userName: string;
-  email: string;
-  password: string;
-  //roleName: string;
-}
-
 /* import jwt */
 import jwt from "jsonwebtoken";
 
@@ -27,7 +19,10 @@ export const login = async (data: LoginParams) => {
     throw new Error("Datos incompletos");
   }
   //validar credenciales
-  const user = await prisma.user.findUnique({ where: { email } });
+  const user = await prisma.user.findUnique({
+    where: { email },
+    include: { employee: { select: { name: true } } },
+  });
   if (!user) {
     throw new Error("Credenciales Inválidas");
   }
@@ -41,6 +36,8 @@ export const login = async (data: LoginParams) => {
     {
       userId: user.id,
       email: user.email,
+      role: user.role,
+      name: user.employee?.name || "",
     },
     process.env.JWT_SECRET || "Secreto por defecto",
     { expiresIn: "8h" }
@@ -50,5 +47,3 @@ export const login = async (data: LoginParams) => {
   //retornar el token
   return { user: userWithoutPassword, token };
 };
-
-

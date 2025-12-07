@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { checkAuth } from "../../services/authService";
 
-export const useAuth = () => {
+export const useCheckAuth = () => {
   return useQuery({
-    queryKey: ["auth"],
+    queryKey: ["me"],
     queryFn: checkAuth,
     retry: false,
   });

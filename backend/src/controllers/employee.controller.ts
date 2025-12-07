@@ -17,3 +17,28 @@ export const createEmplyee = async (req: Request, res: Response) => {
     res.status(400).json({ message });
   }
 };
+//devuelve los datos
+export const getAll = async (req: Request, res: Response) => {
+  try {
+    // Extraemos query params. Recordar: req.query devuelve strings.
+    const page = parseInt(req.query.page as string) || 1;
+    const limit = parseInt(req.query.limit as string) || 10;
+    const search = (req.query.search as string) || "";
+    const sortBy = (req.query.sortField as string) || "createdAt";
+    const sortOrder =
+      (req.query.sortOrder as string) === "asc" ? "asc" : "desc";
+
+    const result = await EmployeeService.getEmployees({
+      page,
+      limit,
+      search,
+      sortBy,
+      sortOrder,
+    });
+
+    res.json(result);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Error al obtener empleados" });
+  }
+};

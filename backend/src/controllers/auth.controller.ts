@@ -82,6 +82,5 @@ import { AuthRequest } from "../middlewares/auth.middleware";
 
 export const getMe = async (req: Request, res: Response) => {
   const user = (req as AuthRequest).user;
-
   res.status(200).json({ message: "Perfil de usuario autenticado", user });
 };

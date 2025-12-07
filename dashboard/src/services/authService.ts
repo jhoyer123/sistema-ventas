@@ -25,8 +25,15 @@ export const logout = async () => {
   }
 };
 
+import type { User } from "@/context/AuthContext";
+
+interface CheckAuthResponse {
+  message: string;
+  user: User;
+}
+
 //ckeck auth
-export const checkAuth = async () => {
+export const checkAuth = async (): Promise<CheckAuthResponse> => {
   try {
     const response = await api.get("/me");
     return response.data;

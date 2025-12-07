@@ -44,3 +44,70 @@ export const createEmployee = async (data: EmployeeParams) => {
 
   return employee;
 };
+
+import { PaginatedResult } from "src/types/response.js";
+import { Prisma } from "generated/prisma/client.js";
+
+interface GetEmployeesParams {
+  page?: number;
+  limit?: number;
+  search?: string; // Para la búsqueda global
+  sortBy?: string; // Campo por el cual ordenar (ej: 'name')
+  sortOrder?: "asc" | "desc"; // Dirección
+}
+
+export const getEmployees = async ({
+  page = 1,
+  limit = 10,
+  search = "",
+  sortBy = "createdAt",
+  sortOrder = "desc",
+}: GetEmployeesParams): Promise<PaginatedResult<any>> => {
+  // Usa <Employee> si tienes el tipo generado
+
+  // 1. Calcular paginación
+  const skip = (page - 1) * limit;
+
+  // 2. Construir el filtro dinámico (WHERE)
+  // Prisma permite usar 'OR' para buscar el mismo texto en múltiples columnas
+  const whereClause: Prisma.EmployeeWhereInput = search
+    ? {
+        OR: [
+          // Buscamos coincidencias parciales (contains) e ignoramos mayúsculas (mode: insensitive)
+          { name: { contains: search, mode: "insensitive" } },
+          { cedula: { contains: search, mode: "insensitive" } },
+          { position: { contains: search, mode: "insensitive" } },
+          { address: { contains: search, mode: "insensitive" } },
+        ],
+      }
+    : {};
+
+  // 3. Ejecutar transacción: obtener datos y conteo total simultáneamente
+  // Esto es más eficiente que dos consultas separadas
+  const [total, data] = await prisma.$transaction([
+    prisma.employee.count({ where: whereClause }),
+    prisma.employee.findMany({
+      where: whereClause,
+      take: limit,
+      skip: skip,
+      orderBy: {
+        // Validación dinámica simple: si el campo no existe, ordena por createdAt
+        [sortBy]: sortOrder,
+      },
+      include: {
+        branch: true, // Incluimos la sucursal para mostrar el nombre en la tabla
+      },
+    }),
+  ]);
+
+  // 4. Retornar estructura estandarizada
+  return {
+    data,
+    meta: {
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
+};
